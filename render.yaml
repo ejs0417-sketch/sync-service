@@ -5,14 +5,14 @@
 
 databases:
   - name: phone-log-db
-    plan: 0.1c-256mb
+    plan: free
     region: singapore
 
 services:
   - type: web
     name: phone-log
     runtime: python
-    plan: 0.5c-512mb
+    plan: free
     region: singapore
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 wsgi:app
