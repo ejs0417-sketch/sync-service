@@ -1,0 +1,40 @@
+# Pocket Log: private phone notification, location, and call dashboard.
+# Web plan stays awake so a 5-minute location post is not lost to a cold start.
+# Postgres plan does not expire (free Postgres is deleted after 30 days).
+# Both resources must stay in the same region so DATABASE_URL uses the private network.
+
+databases:
+  - name: phone-log-db
+    plan: 0.1c-256mb
+    region: singapore
+
+services:
+  - type: web
+    name: phone-log
+    runtime: python
+    plan: 0.5c-512mb
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 wsgi:app
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: phone-log-db
+          property: connectionString
+      - key: DASHBOARD_PASSWORD
+        sync: false
+      - key: INGEST_TOKEN
+        generateValue: true
+      - key: SECRET_KEY
+        generateValue: true
+      - key: RETENTION_DAYS
+        value: "90"
+      - key: TIMEZONE
+        value: Asia/Seoul
+      - key: NOMINATIM_ENABLED
+        value: "true"
+      - key: NOMINATIM_USER_AGENT
+        value: "PhoneLog/1.0 (personal self-hosted phone log)"
+      - key: SECURE_COOKIES
+        value: "true"

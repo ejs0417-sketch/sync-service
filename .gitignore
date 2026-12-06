@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.env
+data/
+*.sqlite
+*.db
+.DS_Store
+android/.gradle/
+android/**/build/
+android/local.properties
+android/.idea/

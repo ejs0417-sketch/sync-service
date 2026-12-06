@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>포켓로그</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect fill='%2310140f' width='16' height='16'/%3E%3Ccircle fill='%23f0a202' cx='8' cy='8' r='4'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div class="brand">
+        <span class="mark" aria-hidden="true"></span>
+        <div>
+          <p class="eyebrow">개인 기록</p>
+          <h1>포켓로그</h1>
+        </div>
+      </div>
+      <div class="top-actions">
+        <p id="link-state" class="link"><span class="dot" aria-hidden="true"></span><span id="link-label">확인 중</span></p>
+        <form method="post" action="{{ url_for('logout') }}">
+          <button class="ghost" type="submit">로그아웃</button>
+        </form>
+      </div>
+    </header>
+
+    <section class="stats" aria-label="현재 상태">
+      <article>
+        <p class="label">마지막 수신</p>
+        <p id="last-seen" class="stat">—</p>
+        <p id="last-abs" class="sub"></p>
+      </article>
+      <article>
+        <p class="label">배터리</p>
+        <p id="battery" class="stat">—</p>
+        <div class="meter" aria-hidden="true"><span id="meter"></span></div>
+      </article>
+      <article class="wide">
+        <p class="label">최근 위치</p>
+        <p id="coords" class="stat stat-small">—</p>
+        <p id="address" class="sub"></p>
+        <p id="dwell" class="dwell" hidden></p>
+      </article>
+    </section>
+
+    <div class="toolbar">
+      <label class="field">날짜
+        <input id="date" type="date">
+      </label>
+      <button id="refresh" class="ghost" type="button">새로고침</button>
+      <p id="updated" class="sub">30초마다 자동으로 새로고침합니다.</p>
+    </div>
+
+    <div class="tabbar" role="tablist" aria-label="기록 종류">
+      <button type="button" class="tab" role="tab" data-tab="place" aria-selected="true">위치</button>
+      <button type="button" class="tab" role="tab" data-tab="notes" aria-selected="false">알림</button>
+      <button type="button" class="tab" role="tab" data-tab="calls" aria-selected="false">통화 기록</button>
+      <button type="button" class="tab" role="tab" data-tab="usage" aria-selected="false">사용 시간</button>
+    </div>
+
+    <section class="panel" data-panel="place" role="tabpanel">
+      <div class="route">
+        <div class="route-map">
+          <div id="map" class="map"></div>
+          <p id="map-empty" class="empty-note" hidden>이 날짜에는 위치 기록이 없습니다.</p>
+          <p class="legend"><i class="swatch start"></i> 시작 <i class="swatch end"></i> 끝 <i class="swatch path"></i> 시간순 구간. 화살표가 이동 방향입니다.</p>
+          <p id="track-count" class="sub"></p>
+        </div>
+        <div class="route-side">
+          <h2 class="route-title">이동 순서</h2>
+          <ol id="route-list" class="route-list"></ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" data-panel="notes" role="tabpanel" hidden>
+      <div class="filters">
+        <label class="field grow">검색
+          <input id="q" type="search" placeholder="앱, 제목, 내용" autocomplete="off">
+        </label>
+        <label class="field">앱
+          <select id="app">
+            <option value="">모든 앱</option>
+          </select>
+        </label>
+      </div>
+      <p id="note-count" class="sub"></p>
+      <ul id="notif-list" class="list"></ul>
+    </section>
+
+    <section class="panel" data-panel="calls" role="tabpanel" hidden>
+      <div class="filters">
+        <label class="field grow">검색
+          <input id="call-q" type="search" placeholder="번호 또는 이름" autocomplete="off">
+        </label>
+        <label class="field">유형
+          <select id="call-type">
+            <option value="">모든 유형</option>
+            <option value="incoming">수신</option>
+            <option value="outgoing">발신</option>
+            <option value="missed">부재중</option>
+            <option value="rejected">거절</option>
+            <option value="answered">연결</option>
+            <option value="ended">종료</option>
+          </select>
+        </label>
+      </div>
+      <p id="call-count" class="sub"></p>
+      <ul id="call-list" class="list"></ul>
+    </section>
+
+    <section class="panel usage-panel" data-panel="usage" role="tabpanel" hidden>
+      <p class="caveat">폰을 안 쓴 시간으로 추정한 수면입니다. 실제 수면과 다를 수 있습니다.</p>
+      <article id="sleep-card" class="night-card">
+        <p class="label">총 수면 시간</p>
+        <p id="sleep-duration" class="sleep-hours">기록 없음</p>
+        <div class="sleep-times">
+          <div><span>취침</span><strong id="bedtime">—</strong></div>
+          <div><span>기상</span><strong id="waketime">—</strong></div>
+        </div>
+        <div id="night-bar" class="night-bar" role="img" aria-label="밤 사이 수면"></div>
+        <div class="night-scale"><span id="night-start"></span><span id="night-end"></span></div>
+        <p id="sleep-empty" class="sub">이 밤에는 추정할 만큼 오래 폰을 안 쓴 기록이 없습니다.</p>
+      </article>
+      <article class="week-card">
+        <div class="week-head">
+          <h2>일주일</h2>
+          <p id="week-average">평균 —</p>
+        </div>
+        <div id="week-chart" class="week-chart"></div>
+      </article>
+      <details class="raw-usage">
+        <summary>하루 사용·미사용 기록</summary>
+        <div class="usage-totals">
+          <p id="used-total">사용 —</p>
+          <p id="idle-total">미사용 —</p>
+        </div>
+        <div id="usage-bar" class="usage-bar" role="img" aria-label="하루 사용 타임라인"></div>
+        <div class="usage-scale"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div>
+        <ul id="usage-list" class="list"></ul>
+      </details>
+    </section>
+
+    <p id="retention" class="footnote"></p>
+  </div>
+  <noscript><p class="alert standalone">이 화면은 자바스크립트가 필요합니다.</p></noscript>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="{{ url_for('static', filename='dashboard.js') }}"></script>
+</body>
+</html>
